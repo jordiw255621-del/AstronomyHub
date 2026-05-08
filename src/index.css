@@ -1,0 +1,275 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Default "Cosmos Navy" theme — HSL values only */
+    --background: 228 45% 6%;
+    --foreground: 220 25% 94%;
+
+    --card: 228 40% 9%;
+    --card-foreground: 220 25% 94%;
+
+    --popover: 228 40% 9%;
+    --popover-foreground: 220 25% 94%;
+
+    --primary: 44 95% 62%;            /* star gold */
+    --primary-foreground: 228 50% 8%;
+
+    --secondary: 210 85% 60%;         /* nebula blue */
+    --secondary-foreground: 228 50% 8%;
+
+    --accent: 265 75% 66%;
+    --accent-foreground: 0 0% 100%;
+
+    --muted: 228 30% 14%;
+    --muted-foreground: 220 12% 70%;
+
+    --destructive: 0 75% 58%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 150 65% 48%;
+    --warning: 35 95% 58%;
+
+    --border: 228 30% 20%;
+    --input: 228 30% 16%;
+    --ring: 44 95% 62%;
+
+    --radius: 0.8rem;
+
+    /* custom */
+    --font-body: "Inter", system-ui, sans-serif;
+    --font-display: "Space Grotesk", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+    --icon: 44 95% 62%;
+    --btn-text: 228 50% 8%;
+  }
+
+  .theme-red {
+    --background: 0 40% 5%;
+    --foreground: 0 85% 72%;
+    --card: 0 40% 8%;
+    --card-foreground: 0 85% 72%;
+    --primary: 0 85% 55%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 70% 40%;
+    --secondary-foreground: 0 0% 100%;
+    --accent: 15 80% 55%;
+    --muted: 0 30% 10%;
+    --muted-foreground: 0 40% 60%;
+    --border: 0 50% 18%;
+    --input: 0 40% 12%;
+    --ring: 0 85% 55%;
+    --icon: 0 85% 55%;
+  }
+
+  .theme-nebula {
+    --background: 265 45% 7%;
+    --foreground: 290 25% 95%;
+    --card: 265 40% 11%;
+    --card-foreground: 290 25% 95%;
+    --primary: 290 85% 70%;
+    --primary-foreground: 265 50% 10%;
+    --secondary: 190 90% 55%;
+    --accent: 330 85% 65%;
+    --muted: 265 30% 16%;
+    --muted-foreground: 285 15% 75%;
+    --border: 265 30% 22%;
+    --input: 265 30% 16%;
+    --ring: 290 85% 70%;
+    --icon: 290 85% 70%;
+  }
+
+  .theme-dawn {
+    --background: 210 35% 96%;
+    --foreground: 228 45% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 228 45% 12%;
+    --primary: 228 70% 45%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 44 90% 55%;
+    --accent: 265 65% 55%;
+    --muted: 220 20% 90%;
+    --muted-foreground: 220 15% 40%;
+    --border: 220 20% 82%;
+    --input: 220 20% 90%;
+    --ring: 228 70% 45%;
+    --icon: 228 70% 45%;
+  }
+
+  .theme-emerald {
+    --background: 160 45% 6%;
+    --foreground: 150 30% 92%;
+    --card: 160 40% 10%;
+    --card-foreground: 150 30% 92%;
+    --primary: 150 85% 55%;
+    --primary-foreground: 160 50% 8%;
+    --secondary: 185 85% 55%;
+    --accent: 90 75% 55%;
+    --muted: 160 30% 14%;
+    --muted-foreground: 150 15% 70%;
+    --border: 160 30% 20%;
+    --input: 160 30% 14%;
+    --ring: 150 85% 55%;
+    --icon: 150 85% 55%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html, body, #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-body);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, h5 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  .font-display { font-family: var(--font-display); }
+  .font-mono { font-family: var(--font-mono); }
+}
+
+@layer components {
+  .glass {
+    background: hsl(var(--card) / 0.6);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid hsl(var(--border) / 0.7);
+  }
+
+  .glow-primary {
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.25),
+      0 10px 40px -10px hsl(var(--primary) / 0.5);
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 font-semibold transition-all;
+    background: hsl(var(--primary));
+    color: hsl(var(--btn-text, var(--primary-foreground)));
+  }
+  .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 font-medium transition-colors;
+    border: 1px solid hsl(var(--border));
+    color: hsl(var(--foreground));
+  }
+  .btn-ghost:hover { background: hsl(var(--muted)); }
+
+  .card-surface {
+    @apply glass rounded-2xl p-6;
+  }
+
+  .quiz-option {
+    @apply w-full text-left px-4 py-3 rounded-xl border transition-all cursor-pointer;
+    border-color: hsl(var(--border));
+    background: hsl(var(--muted) / 0.4);
+  }
+  .quiz-option:hover { border-color: hsl(var(--primary)); background: hsl(var(--muted)); }
+  .quiz-option.correct { border-color: hsl(var(--success)); background: hsl(var(--success) / 0.15); }
+  .quiz-option.wrong   { border-color: hsl(var(--destructive)); background: hsl(var(--destructive) / 0.15); }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full;
+    background: hsl(var(--muted));
+    color: hsl(var(--foreground));
+  }
+
+  .drop-zone {
+    @apply rounded-xl border-2 border-dashed p-4 min-h-[72px] transition-colors;
+    border-color: hsl(var(--border));
+    background: hsl(var(--muted) / 0.3);
+  }
+  .drop-zone.over { border-color: hsl(var(--primary)); background: hsl(var(--primary) / 0.1); }
+
+  .drag-pill {
+    @apply inline-flex items-center px-3 py-2 rounded-lg text-sm font-medium cursor-grab select-none;
+    background: hsl(var(--secondary) / 0.2);
+    color: hsl(var(--foreground));
+    border: 1px solid hsl(var(--secondary) / 0.5);
+  }
+}
+
+/* Starfield */
+.starfield {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: radial-gradient(ellipse at top, hsl(var(--accent) / 0.12) 0%, transparent 55%),
+              radial-gradient(ellipse at bottom, hsl(var(--secondary) / 0.10) 0%, transparent 55%),
+              hsl(var(--background));
+}
+
+.starfield .sf-particle {
+  position: absolute;
+  color: hsl(var(--primary));
+  animation-name: sf-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  pointer-events: none;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 0 4px hsl(var(--primary) / 0.35));
+}
+
+@keyframes sf-float {
+  0% { transform: translateY(0) scale(0.8); opacity: 0.1; }
+  50% { transform: translateY(-6px) scale(1); opacity: 0.55; }
+  100% { transform: translateY(0) scale(0.8); opacity: 0.1; }
+}
+.starfield::before, .starfield::after {
+  content: ""; position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, hsl(var(--foreground) / 0.9), transparent 60%),
+    radial-gradient(1px 1px at 40% 70%, hsl(var(--foreground) / 0.7), transparent 60%),
+    radial-gradient(1.5px 1.5px at 70% 20%, hsl(var(--primary) / 0.9), transparent 60%),
+    radial-gradient(1px 1px at 85% 60%, hsl(var(--foreground) / 0.8), transparent 60%),
+    radial-gradient(1px 1px at 10% 80%, hsl(var(--foreground) / 0.6), transparent 60%),
+    radial-gradient(1.2px 1.2px at 55% 45%, hsl(var(--secondary) / 0.9), transparent 60%),
+    radial-gradient(1px 1px at 33% 12%, hsl(var(--foreground) / 0.8), transparent 60%);
+  background-size: 100% 100%;
+  animation: twinkle 6s ease-in-out infinite alternate;
+}
+.starfield::after { animation-duration: 10s; opacity: 0.6; background-size: 120% 120%; }
+
+@keyframes twinkle {
+  from { opacity: 0.65; }
+  to   { opacity: 1; }
+}
+
+.leaflet-container { background: hsl(var(--background)); font-family: var(--font-body); }
+
+/* Popup styling tuned for the cosmos theme */
+.leaflet-popup-content-wrapper {
+  border-radius: 14px !important;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) !important;
+  padding: 4px !important;
+  background: #fafbff !important;
+}
+.leaflet-popup-content { margin: 12px 14px !important; line-height: 1.4 !important; }
+.leaflet-popup-tip { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4) !important; }
+.leaflet-popup-close-button { padding: 6px 8px !important; }
+
+.leaflet-control-zoom a {
+  background: hsl(var(--card) / 0.92) !important;
+  color: hsl(var(--foreground)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  backdrop-filter: blur(12px);
+}
+.leaflet-control-zoom a:hover { background: hsl(var(--muted)) !important; }
+.leaflet-control-attribution {
+  background: hsl(var(--card) / 0.75) !important;
+  color: hsl(var(--muted-foreground)) !important;
+  backdrop-filter: blur(6px);
+  font-size: 10px !important;
+}
+.leaflet-control-attribution a { color: hsl(var(--primary)) !important; }
