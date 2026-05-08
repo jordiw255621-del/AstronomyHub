@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Plus, Trash2, MapPin, CloudSun, Cloud, Droplet, Gauge, Loader2 } from "lucide-react";
 import { defaultSpots, ObservingSpot } from "@/data/observingSpots";
@@ -180,19 +180,69 @@ function scoreNight(cloud: number, rain: number): { label: string; tone: "great"
   return { label: "Worth a peek", tone: "ok" };
 }
 
+interface NominatimResult {
+  place_id: number;
+  display_name: string;
+  lat: string;
+  lon: string;
+}
+
 function AddCustomSpot({ onAdd }: { onAdd: (name: string, lat: number, lon: number) => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [lat, setLat] = useState("");
-  const [lon, setLon] = useState("");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<NominatimResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchErr, setSearchErr] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ lat: number; lon: number } | null>(null);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function resetForm() {
+    setName(""); setQuery(""); setResults([]); setSelected(null);
+    setSearching(false); setSearchErr(null); setShowDropdown(false);
+  }
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (query.length < 3) { setResults([]); setShowDropdown(false); return; }
+    setSelected(null);
+    debounceRef.current = setTimeout(async () => {
+      setSearching(true);
+      setSearchErr(null);
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`,
+          { headers: { "Accept-Language": "en", "User-Agent": "AstronomyHub/1.0" } }
+        );
+        const json: NominatimResult[] = await res.json();
+        setResults(json);
+        setShowDropdown(true);
+      } catch {
+        setSearchErr("Search failed. Check your connection.");
+      } finally {
+        setSearching(false);
+      }
+    }, 400);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [query]);
+
+  function pickResult(r: NominatimResult) {
+    setSelected({ lat: parseFloat(r.lat), lon: parseFloat(r.lon) });
+    if (!name.trim()) {
+      const short = r.display_name.split(",").slice(0, 2).join(",").trim();
+      setName(short);
+    }
+    setQuery(r.display_name.split(",")[0]);
+    setShowDropdown(false);
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const la = parseFloat(lat), lo = parseFloat(lon);
-    if (!name.trim() || isNaN(la) || isNaN(lo)) { toast.error("Fill all fields with valid numbers."); return; }
-    if (la < -90 || la > 90 || lo < -180 || lo > 180) { toast.error("Latitude/Longitude out of range."); return; }
-    onAdd(name.trim(), la, lo);
-    setName(""); setLat(""); setLon(""); setOpen(false);
+    if (!name.trim() || !selected) { toast.error("Search for a location and select it first."); return; }
+    onAdd(name.trim(), selected.lat, selected.lon);
+    resetForm();
+    setOpen(false);
   }
 
   return (
@@ -203,19 +253,55 @@ function AddCustomSpot({ onAdd }: { onAdd: (name: string, lat: number, lon: numb
         </button>
       ) : (
         <form onSubmit={submit} className="space-y-2">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (e.g. Mt Banks lookout)"
-            className="w-full bg-input rounded-lg px-3 py-2 text-sm"/>
-          <div className="grid grid-cols-2 gap-2">
-            <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="Latitude"
-              className="bg-input rounded-lg px-3 py-2 text-sm"/>
-            <input value={lon} onChange={(e) => setLon(e.target.value)} placeholder="Longitude"
-              className="bg-input rounded-lg px-3 py-2 text-sm"/>
+          <div className="relative">
+            <div className="relative">
+              <input
+                value={query}
+                onChange={(e) => { setQuery(e.target.value); setSelected(null); }}
+                onFocus={() => results.length > 0 && setShowDropdown(true)}
+                placeholder="Search address or place name…"
+                autoComplete="off"
+                className="w-full bg-input rounded-lg px-3 py-2 text-sm pr-8"
+              />
+              {searching && (
+                <Loader2 size={14} className="animate-spin absolute right-2.5 top-2.5 text-muted-foreground"/>
+              )}
+            </div>
+            {showDropdown && (
+              <ul className="absolute z-50 mt-1 w-full rounded-lg border border-border bg-card shadow-lg max-h-48 overflow-y-auto text-sm">
+                {results.length === 0 && !searching && (
+                  <li className="px-3 py-2 text-muted-foreground">No results found.</li>
+                )}
+                {results.map((r) => (
+                  <li key={r.place_id}>
+                    <button
+                      type="button"
+                      onClick={() => pickResult(r)}
+                      className="w-full text-left px-3 py-2 hover:bg-muted/50 truncate"
+                    >
+                      {r.display_name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
+          {searchErr && <p className="text-xs text-destructive">{searchErr}</p>}
+          {selected && (
+            <p className="text-xs text-muted-foreground">
+              lat {selected.lat.toFixed(4)}, lon {selected.lon.toFixed(4)}
+            </p>
+          )}
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Spot name (e.g. Mt Banks lookout)"
+            className="w-full bg-input rounded-lg px-3 py-2 text-sm"
+          />
           <div className="flex gap-2">
-            <button type="submit" className="btn-primary flex-1">Save</button>
-            <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+            <button type="submit" disabled={!selected || !name.trim()} className="btn-primary flex-1 disabled:opacity-50">Save</button>
+            <button type="button" className="btn-ghost" onClick={() => { resetForm(); setOpen(false); }}>Cancel</button>
           </div>
-          <p className="text-xs text-muted-foreground">Tip: right-click a spot on Google Maps to copy lat/lon.</p>
         </form>
       )}
     </div>
