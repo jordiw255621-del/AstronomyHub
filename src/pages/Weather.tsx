@@ -197,6 +197,7 @@ function AddCustomSpot({ onAdd }: { onAdd: (name: string, lat: number, lon: numb
   const [selected, setSelected] = useState<{ lat: number; lon: number } | null>(null);
   const [showDropdown, setShowDropdown] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipSearchRef = useRef(false);
 
   function resetForm() {
     setName(""); setQuery(""); setResults([]); setSelected(null);
@@ -204,35 +205,41 @@ function AddCustomSpot({ onAdd }: { onAdd: (name: string, lat: number, lon: numb
   }
 
   useEffect(() => {
+    if (skipSearchRef.current) { skipSearchRef.current = false; return; }
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (query.length < 3) { setResults([]); setShowDropdown(false); return; }
     setSelected(null);
+    const controller = new AbortController();
     debounceRef.current = setTimeout(async () => {
       setSearching(true);
       setSearchErr(null);
       try {
         const res = await fetch(
           `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`,
-          { headers: { "Accept-Language": "en", "User-Agent": "AstronomyHub/1.0" } }
+          { signal: controller.signal, headers: { "Accept-Language": "en" } }
         );
         const json: NominatimResult[] = await res.json();
         setResults(json);
         setShowDropdown(true);
-      } catch {
-        setSearchErr("Search failed. Check your connection.");
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name !== "AbortError") {
+          setSearchErr("Search failed. Check your connection.");
+        }
       } finally {
         setSearching(false);
       }
     }, 400);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); controller.abort(); };
   }, [query]);
 
   function pickResult(r: NominatimResult) {
-    setSelected({ lat: parseFloat(r.lat), lon: parseFloat(r.lon) });
+    const coords = { lat: parseFloat(r.lat), lon: parseFloat(r.lon) };
+    setSelected(coords);
     if (!name.trim()) {
       const short = r.display_name.split(",").slice(0, 2).join(",").trim();
       setName(short);
     }
+    skipSearchRef.current = true;
     setQuery(r.display_name.split(",")[0]);
     setShowDropdown(false);
   }
