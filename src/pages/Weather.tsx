@@ -4,6 +4,7 @@ import { Plus, Trash2, MapPin, CloudSun, Cloud, Droplet, Gauge, Loader2 } from "
 import { defaultSpots, ObservingSpot } from "@/data/observingSpots";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { fetchBortleScale, saveLastSearch, loadLastSearch } from "@/lib/lightPollution";
 
 interface DailyForecast {
   dates: string[];
@@ -61,9 +62,9 @@ export default function WeatherPage() {
     return () => { cancel = true; };
   }, [spot?.id]);
 
-  function addCustom(name: string, lat: number, lon: number) {
+  function addCustom(name: string, lat: number, lon: number, bortle: number) {
     const id = "custom-" + Date.now();
-    const entry: ObservingSpot = { id, name, lat, lon, region: "Custom", bortle: 5, note: "Custom spot", custom: true };
+    const entry: ObservingSpot = { id, name, lat, lon, region: "Custom", bortle, note: "Custom spot", custom: true };
     setCustomSpots((c) => [...c, entry]);
     setSelectedId(id);
     toast.success(`Added ${name}`);
@@ -110,7 +111,7 @@ export default function WeatherPage() {
               </div>
             </button>
           ))}
-          <AddCustomSpot onAdd={addCustom} />
+          <AddCustomSpot onAdd={(name, lat, lon, bortle) => addCustom(name, lat, lon, bortle)} />
         </aside>
 
         <div>
@@ -187,7 +188,7 @@ interface NominatimResult {
   lon: string;
 }
 
-function AddCustomSpot({ onAdd }: { onAdd: (name: string, lat: number, lon: number) => void }) {
+function AddCustomSpot({ onAdd }: { onAdd: (name: string, lat: number, lon: number, bortle: number) => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [query, setQuery] = useState("");
@@ -196,12 +197,28 @@ function AddCustomSpot({ onAdd }: { onAdd: (name: string, lat: number, lon: numb
   const [searchErr, setSearchErr] = useState<string | null>(null);
   const [selected, setSelected] = useState<{ lat: number; lon: number } | null>(null);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [bortle, setBortle] = useState(5);
+  const [fetchingBortle, setFetchingBortle] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipSearchRef = useRef(false);
+
+  // Pre-populate from last location searched on either page, and detect bortle
+  useEffect(() => {
+    if (!open) return;
+    const last = loadLastSearch();
+    if (!last) return;
+    skipSearchRef.current = true;
+    setQuery(last.query);
+    setSelected({ lat: last.lat, lon: last.lon });
+    if (!name.trim()) setName(last.query.split(",")[0].trim());
+    setFetchingBortle(true);
+    fetchBortleScale(last.lat, last.lon).then((b) => { setBortle(b); setFetchingBortle(false); });
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function resetForm() {
     setName(""); setQuery(""); setResults([]); setSelected(null);
     setSearching(false); setSearchErr(null); setShowDropdown(false);
+    setBortle(5); setFetchingBortle(false);
   }
 
   useEffect(() => {
@@ -235,19 +252,25 @@ function AddCustomSpot({ onAdd }: { onAdd: (name: string, lat: number, lon: numb
   function pickResult(r: NominatimResult) {
     const coords = { lat: parseFloat(r.lat), lon: parseFloat(r.lon) };
     setSelected(coords);
-    if (!name.trim()) {
-      const short = r.display_name.split(",").slice(0, 2).join(",").trim();
-      setName(short);
-    }
+    const short = r.display_name.split(",").slice(0, 2).join(",").trim();
+    if (!name.trim()) setName(short);
     skipSearchRef.current = true;
-    setQuery(r.display_name.split(",")[0]);
+    const shortQuery = r.display_name.split(",")[0];
+    setQuery(shortQuery);
     setShowDropdown(false);
+    saveLastSearch({ query: shortQuery, lat: coords.lat, lon: coords.lon });
+    // Auto-detect Bortle from VIIRS satellite data
+    setFetchingBortle(true);
+    fetchBortleScale(coords.lat, coords.lon).then((b) => {
+      setBortle(b);
+      setFetchingBortle(false);
+    });
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !selected) { toast.error("Search for a location and select it first."); return; }
-    onAdd(name.trim(), selected.lat, selected.lon);
+    onAdd(name.trim(), selected.lat, selected.lon, bortle);
     resetForm();
     setOpen(false);
   }
@@ -295,8 +318,12 @@ function AddCustomSpot({ onAdd }: { onAdd: (name: string, lat: number, lon: numb
           </div>
           {searchErr && <p className="text-xs text-destructive">{searchErr}</p>}
           {selected && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
               lat {selected.lat.toFixed(4)}, lon {selected.lon.toFixed(4)}
+              {fetchingBortle
+                ? <><Loader2 size={11} className="animate-spin"/> detecting light pollution…</>
+                : <span>· Bortle {bortle}</span>
+              }
             </p>
           )}
           <input

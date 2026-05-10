@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, X, MapPin, Loader2 } from "lucide-react";
 import type { Map as LeafletMap } from "leaflet";
+import { saveLastSearch, loadLastSearch } from "@/lib/lightPollution";
 
 interface Suggestion {
   display_name: string;
@@ -19,15 +20,21 @@ interface Props {
  * Swap to Google Places by replacing the fetch URL and field mapping.
  */
 export default function LocationSearch({ map }: Props) {
-  const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const tRef = useRef<number | null>(null);
 
+  // Pre-populate from last location searched on either page.
+  // skipFetchRef suppresses the auto-search that would otherwise fire on mount.
+  const lastSearch = loadLastSearch();
+  const [query, setQuery] = useState(lastSearch?.query ?? "");
+  const skipFetchRef = useRef(!!lastSearch);
+
   // Debounced Nominatim fetch
   useEffect(() => {
+    if (skipFetchRef.current) { skipFetchRef.current = false; return; }
     if (query.trim().length < 3) { setSuggestions([]); return; }
     if (tRef.current) window.clearTimeout(tRef.current);
     tRef.current = window.setTimeout(async () => {
@@ -58,9 +65,13 @@ export default function LocationSearch({ map }: Props) {
 
   function pick(s: Suggestion) {
     if (!map) return;
-    map.flyTo([parseFloat(s.lat), parseFloat(s.lon)], 13, { duration: 1.2 });
-    setQuery(s.display_name);
+    const lat = parseFloat(s.lat);
+    const lon = parseFloat(s.lon);
+    map.flyTo([lat, lon], 13, { duration: 1.2 });
+    skipFetchRef.current = true;
+    setQuery(s.display_name.split(",")[0]);
     setOpen(false);
+    saveLastSearch({ query: s.display_name.split(",")[0], lat, lon });
   }
 
   return (

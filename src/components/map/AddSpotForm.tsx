@@ -3,6 +3,7 @@ import { MapPin, Search, Loader2, X, Save, Crosshair } from "lucide-react";
 import { toast } from "sonner";
 import { ObservingSpot } from "@/data/observingSpots";
 import { bortleColor } from "@/lib/spotAnalysis";
+import { fetchBortleScale } from "@/lib/lightPollution";
 
 interface Suggestion { display_name: string; lat: string; lon: string; }
 
@@ -30,7 +31,9 @@ export default function AddSpotForm({ initialLatLng, onSave, onClose, onPickOnMa
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [searching, setSearching] = useState(false);
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [fetchingBortle, setFetchingBortle] = useState(false);
   const tRef = useRef<number | null>(null);
+  const bortleTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (initialLatLng) {
@@ -38,6 +41,21 @@ export default function AddSpotForm({ initialLatLng, onSave, onClose, onPickOnMa
       setLon(initialLatLng.lng.toFixed(6));
     }
   }, [initialLatLng]);
+
+  // Auto-detect Bortle from VIIRS tile whenever valid coordinates are set
+  useEffect(() => {
+    const la = parseFloat(lat);
+    const lo = parseFloat(lon);
+    if (isNaN(la) || isNaN(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) return;
+    if (bortleTimerRef.current) window.clearTimeout(bortleTimerRef.current);
+    bortleTimerRef.current = window.setTimeout(async () => {
+      setFetchingBortle(true);
+      const b = await fetchBortleScale(la, lo);
+      setBortle(b);
+      setFetchingBortle(false);
+    }, 400);
+    return () => { if (bortleTimerRef.current) window.clearTimeout(bortleTimerRef.current); };
+  }, [lat, lon]);
 
   useEffect(() => {
     if (addressQuery.trim().length < 3) { setSuggestions([]); return; }
@@ -186,11 +204,15 @@ export default function AddSpotForm({ initialLatLng, onSave, onClose, onPickOnMa
                 onChange={(e) => setBortle(parseInt(e.target.value))}
                 className="flex-1 accent-[hsl(var(--primary))]"
               />
+              {fetchingBortle && <Loader2 size={14} className="animate-spin text-muted-foreground shrink-0" />}
             </div>
             <div className="flex justify-between text-xs text-muted-foreground mt-1">
               <span>1 — pristine dark</span>
               <span>9 — inner city</span>
             </div>
+            {!fetchingBortle && lat && lon && (
+              <div className="text-xs text-muted-foreground mt-0.5">Auto-detected from VIIRS satellite data · adjust if needed</div>
+            )}
           </Field>
 
           <Field label="Notes (optional)">
